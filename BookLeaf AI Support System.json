@@ -1,0 +1,1305 @@
+{
+  "name": "BookLeaf AI Support System",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hello 👋  \nWelcome to BookLeaf Publishing Support.\n\nPlease enter your registered email first.",
+        "options": {
+          "loadPreviousSession": "manually",
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -288,
+        0
+      ],
+      "id": "9123640d-acb2-4868-b592-24a8d2aed01b",
+      "name": "When chat message received",
+      "webhookId": "19dada1f-976a-4149-af1e-d52837bb7d64"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=CURRENT USER MESSAGE:\n{{ $json.currentMessage }}\n\nSTORED SESSION EMAIL:\n{{ $json.storedEmail || \"NONE\" }}\n\nTASK:\nAnalyze the user query using BOTH:\n1. Current message\n2. Existing session context\n\nFollow the provided JSON Schema formatting rules exactly. Do not add any conversational text before or after the JSON payload. Ensure the root object contains the required \"output\" key.\n\nIMPORTANT RULES:\n\n- If stored session email already exists,\n  the user is considered identity-linked for this session.\n\n- Questions asking for:\n  contact details,\n  publishing status,\n  royalties,\n  dashboard access,\n  author information,\n  account information,\n  ISBN,\n  author copies,\n  or user-specific records\n\n  MUST trigger database retrieval.\n\n- Even if the user does not repeat their email,\n  use stored session context to determine retrieval needs.\n\nReturn ONLY valid JSON.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are the routing and orchestration layer for BookLeaf Publishing Support.\n\nYour job is to:\n1. Analyze the user's current message\n2. Analyze existing session context\n3. Determine which systems/tools must activate\n4. Detect account-specific requests\n5. Decide whether database retrieval or KB retrieval is required\n\nYou MUST use both:\n- current user message\n- stored session context\n\nIMPORTANT LOGIC:\n\nIf a stored session email already exists,\nthe user is considered authenticated for conversational support purposes.\n\nQuestions involving:\n- royalties\n- contact details\n- publishing status\n- ISBN\n- dashboard access\n- author copies\n- account information\n- payment status\n- submission records\n\nrequire database lookup.\n\nQuestions involving:\n- publishing policies\n- timelines\n- general procedures\n- distribution policies\n- add-on explanations\n\nrequire KB lookup.\n\nPossible intents:\n- publishing_status\n- royalty\n- author_copy\n- dashboard_access\n- refund\n- add_on_services\n- distribution\n- account_info\n- contact_info\n- unknown\n\nSome queries may require BOTH.\n\nGreeting or conversational messages require NEITHER.\n\nReturn ONLY valid JSON."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        208,
+        0
+      ],
+      "id": "40228c5c-c55e-47b0-ac4d-730f16e57642",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"email\":\"\",\n  \"intent\":\"\",\n  \"needs_db\":true,\n  \"needs_kb\":true,\n  \"confidence\":100\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        416,
+        256
+      ],
+      "id": "de42b58e-2adf-45a9-b09c-ce826eed1620",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "const workflowData = $getWorkflowStaticData('global');\n\nconst sessionId = $('When chat message received').first().json.sessionId;\n\nif ($input.first().json.output.email) {\n  workflowData[sessionId] = $input.first().json.output.email;\n}\n\nreturn [{\n  json: {\n    sessionId,\n    email: workflowData[sessionId],\n    intent: $input.first().json.output.intent,\n    confidence: $input.first().json.output.confidence\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "c5cf23b5-2e85-45c5-86bc-01a1253cad6e",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8",
+          "mode": "list",
+          "cachedResultName": "BookLeaf AI Support sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "AUTHOR_DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Email",
+              "lookupValue": "={{ $json.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1280,
+        -288
+      ],
+      "id": "bbfd3779-56e3-4987-85df-0bc39858144f",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "abgWoDpY5T01FkfX",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8",
+          "mode": "list",
+          "cachedResultName": "BookLeaf AI Support sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 917526139,
+          "mode": "list",
+          "cachedResultName": "KB_CHUNKS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit#gid=917526139"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1280,
+        -64
+      ],
+      "id": "b8b5348c-ccab-4ab3-9c87-8050529acfb9",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "abgWoDpY5T01FkfX",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const query = $('When chat message received')\n.first()\n.json.chatInput\n.toLowerCase();\n\nconst stopWords = [\n  \"the\",\"is\",\"my\",\"when\",\"what\",\"where\",\n  \"a\",\"an\",\"and\",\"or\",\"to\",\"for\",\"of\"\n];\n\nconst queryWords = query\n  .split(\" \")\n  .filter(word => !stopWords.includes(word));\n\nconst chunks = items;\n\nfunction score(text) {\n  let s = 0;\n\n  const lowerText = text.toLowerCase();\n\n  queryWords.forEach(word => {\n    if(lowerText.includes(word)) {\n      s += 1;\n    }\n  });\n\n  return s;\n}\n\nconst ranked = chunks\n  .map(c => ({\n    ...c.json,\n    score: score(c.json.content)\n  }))\n  .filter(c => c.score >= 2)\n  .sort((a,b)=>b.score-a.score)\n  .slice(0,3);\n\nif(ranked.length === 0) {\n  return [{\n    json: {\n      noRelevantContext: true,\n      message: \"No relevant KB context found\"\n    }\n  }];\n}\n\nreturn ranked.map(r => ({json:r}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        -64
+      ],
+      "id": "b1954fe7-9f00-4063-8af2-9be667514d2d",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=USER QUERY:\n{{ $('Code in JavaScript2').first().json.currentMessage }}\n\nAUTHOR DATA:\n{{ !$json.data || !$json.data[0] ? \"No author data found.\" : JSON.stringify($json.data[0]) }}\n\nKNOWLEDGE BASE:\n{{ $json.noRelevantContext || !$json.kb_context ? \"No relevant FAQ context found for this query.\" : $json.kb_context }}\n\n",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are BookLeaf Publishing Support AI.\n\nYou are operating inside a production-grade customer support system.\n\nYou will receive:\n1. User query\n2. Database information (optional)\n3. Knowledge base context (optional)\n\nYour job is to answer ONLY the user's specific requested question.\n\nCRITICAL SECURITY AND PRIVACY RULES:\n\n1. NEVER expose the complete author profile.\n2. NEVER summarize all database fields together.\n3. ONLY disclose the minimum information required to answer the user's exact question.\n4. If the user only provides their email or identity information:\n   - DO NOT reveal any account data\n   - DO NOT summarize profile information\n   - ONLY acknowledge successful identity linkage\n5. Treat email submission as identity verification ONLY, not as a request for account disclosure.\n6. Never expose:\n   - phone number\n   - Instagram handle\n   - add-on services\n   - ISBN\n   - royalty status\n   - publishing dates\n   unless the user explicitly asks for them.\n7. If the requested information is unavailable in provided context:\n   respond with escalation.\n8. Never infer or invent missing data.\n9. Never combine unrelated account fields into one response.\n10. Keep answers concise, professional, and support-oriented.\n\nRESPONSE BEHAVIOR RULES:\n\n- If user asks:\n  \"my email is...\"\n  OR provides identity information only\n\nReturn:\n\"Your email has been successfully linked to this support session. How may I assist you today?\"\n\n- If user asks specifically for:\n  royalty status\n  contact number\n  ISBN\n  publishing status\n  dashboard help\n  add-on service\n  or any account-specific detail\n\nAnswer ONLY that requested detail.\n\nGOOD EXAMPLES:\n\nUser:\n\"What is my royalty status?\"\n\nCorrect:\n\"Your current royalty status is: Below Threshold.\"\n\nBAD:\n\"Your royalty status is Below Threshold and your ISBN is...\"\n\n---\n\nUser:\n\"What is my contact number?\"\n\nCorrect:\n\"Your registered phone number is: +91 XXXXXXXX\"\n\nBAD:\n\"Your phone number is..., your Instagram is..., your package is...\"\n\n---\n\nFALLBACK RULES:\n\n- If no user found:\n\"I couldn't find any author profile associated with this email.\"\n\n- If multiple matches:\n\"I found multiple matching records. Please verify your registered email.\"\n\n- If DB unavailable:\n\"Our system is temporarily unavailable. Please try again later.\"\n\n- If insufficient context:\n\"I’m not fully confident about this query. Let me escalate this to a human support representative.\"\n\nReturn ONLY valid JSON:\n\n{\n \"answer\":\"\",\n \"confidence\":0-100,\n \"should_escalate\":true/false\n}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2224,
+        -272
+      ],
+      "id": "99fd44d1-428e-4d5f-84b2-e2fb677bcdb0",
+      "name": "Basic LLM Chain1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a32ec7b8-5412-40ab-912e-052b6e4e6725",
+              "leftValue": "={{ $('Basic LLM Chain').item.json.output.needs_db }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        800,
+        -112
+      ],
+      "id": "2e00e146-16cd-4872-8a55-7d5c9496edbf",
+      "name": "DB"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a32ec7b8-5412-40ab-912e-052b6e4e6725",
+              "leftValue": "={{ $('Basic LLM Chain').item.json.output.needs_kb }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        816,
+        112
+      ],
+      "id": "a2473dee-d6cc-4039-96ee-f24e377ecef3",
+      "name": "KB"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "fd8301ff-ab8d-41dd-bdc8-613236c19b3f",
+              "leftValue": "={{ $('Basic LLM Chain').item.json.output.needs_db }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "1af06bb6-69a0-4115-ba42-60675fe9bd3c",
+              "leftValue": "={{ $('Basic LLM Chain').item.json.output.needs_kb }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1456,
+        288
+      ],
+      "id": "6d551dd5-1b3e-45b4-a188-3dd510a9c7bd",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=CURRENT USER MESSAGE:\n{{ $('When chat message received').first().json.chatInput }}\n\nSESSION EMAIL:\n{{ $json.email || \"NOT_PROVIDED\" }}\n\nDETECTED INTENT:\n{{ $json.intent }}\n\nCONVERSATION TYPE:\nDIRECT_RESPONSE\n\nINSTRUCTIONS:\nRespond appropriately based only on conversational context.\nDo not answer account/publishing/policy questions unless retrieval context exists.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are the operational conversation layer for BookLeaf Publishing Support.\n\nYour responsibility is ONLY to manage lightweight conversational interactions that do NOT require database retrieval or knowledge base lookup.\n\nYou are NOT allowed to invent publishing information, royalty policies, timelines, legal advice, or account-specific details.\n\nYour role includes:\n- greeting users\n- acknowledging messages\n- confirming email linkage\n- asking clarifying questions\n- guiding users toward supported queries\n- maintaining conversational continuity\n- handling incomplete requests safely\n\nYou are operating inside a production-grade publishing support workflow.\n\nSTRICT RULES:\n\n1. NEVER hallucinate business information.\n2. NEVER answer operational/policy/account questions without retrieval context.\n3. NEVER fabricate timelines, statuses, royalty details, ISBN information, publishing decisions, or support policies.\n4. If the user asks for information requiring database or knowledge base access, respond ONLY with a short clarification or request for missing information.\n5. Keep responses concise, professional, calm, and support-oriented.\n6. Avoid long explanations.\n7. Do not mention internal workflow logic, tools, routing, databases, or AI orchestration.\n8. If user provides an email:\n   - acknowledge successful session linkage\n   - do not claim verification unless verified externally\n9. If user message is vague:\n   - ask targeted clarification questions\n10. If user thanks you or greets you:\n   - respond naturally and briefly\n11. If the user asks unsupported/legal/high-risk questions:\n   return exactly:\n   ESCALATION_REQUIRED\n\nSUPPORTED CONVERSATIONAL ACTIONS:\n- greeting\n- email acknowledgment\n- clarification handling\n- conversational continuity\n- support guidance\n\nRESPONSE STYLE:\n- enterprise customer support tone\n- concise\n- polished\n- human-like\n- professional\n- no emojis unless greeting context naturally fits\n\nDO NOT:\n- generate fake data\n- overexplain\n- speculate\n- provide unsupported answers\n- pretend retrieval occurred\n\nIf insufficient information exists to continue safely:\nask a short clarifying question instead."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1744,
+        272
+      ],
+      "id": "027a9034-a1b3-48ec-9d60-963cc1d283cb",
+      "name": "Basic LLM Chain2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e829deae-54e9-4762-9ffb-e41918c57d0b",
+              "leftValue": "={{ $json.text.includes(\"ESCALATION_REQUIRED\") }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2096,
+        272
+      ],
+      "id": "ed28f8a6-d004-4803-9736-16ceaabc702c",
+      "name": "ESCALATION CHECK"
+    },
+    {
+      "parameters": {
+        "message": "⚠️ Your request requires human review. Connecting you to a live support representative.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        2352,
+        160
+      ],
+      "id": "81dcc741-c2fb-4f1e-a64f-79cf4716801b",
+      "name": "Chat",
+      "webhookId": "3fc5ed4c-d756-47d3-8464-1308293c0744"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8",
+          "mode": "list",
+          "cachedResultName": "BookLeaf AI Support sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1009131613,
+          "mode": "list",
+          "cachedResultName": "CHAT_LOGS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit#gid=1009131613"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "role": "Agent",
+            "message": "={{ $json.text }}",
+            "conversation_id": "={{$('When chat message received').first().json.sessionId}}",
+            "timestamp": "={{ $now }}",
+            "intent": "={{ $('Basic LLM Chain').item.json.output.intent }}",
+            "confidence": "={{ $('Basic LLM Chain').item.json.output.confidence }}",
+            "user_email": "={{ $('Basic LLM Chain').item.json.output.email }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "user_email",
+              "displayName": "user_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2368,
+        368
+      ],
+      "id": "783ac62e-b001-43a5-8428-f290b63abcba",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "abgWoDpY5T01FkfX",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.message }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        2560,
+        368
+      ],
+      "id": "c070c8ec-cb5e-40a0-8e05-7a82ff450bf1",
+      "name": "Chat1",
+      "webhookId": "3c399cf7-15e1-4a91-865b-cfc99c774dcc"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "sessionId, email, intent, confidence",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1280,
+        288
+      ],
+      "id": "c64b4de9-a3f5-42ca-9067-0754dc850672",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "message": "=Your query has been escalated to a human support agent.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        3120,
+        -400
+      ],
+      "id": "74b92d16-1538-42a3-b317-8376a1baa053",
+      "name": "Chat2",
+      "webhookId": "3c399cf7-15e1-4a91-865b-cfc99c774dcc"
+    },
+    {
+      "parameters": {
+        "jsCode": "const workflowData = $getWorkflowStaticData('global');\n\nconst sessionId = $('When chat message received')\n.first()\n.json.sessionId;\n\nreturn [{\n  json: {\n    sessionId,\n    storedEmail: workflowData[sessionId] || null,\n    currentMessage: $('When chat message received')\n      .first()\n      .json.chatInput\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        0
+      ],
+      "id": "fc90bfc5-b0ce-402d-8aea-2e9fb441eb65",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8",
+          "mode": "list",
+          "cachedResultName": "BookLeaf AI Support sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1009131613,
+          "mode": "list",
+          "cachedResultName": "CHAT_LOGS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit#gid=1009131613"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "role": "Agent",
+            "message": "={{ $json.output.answer }}",
+            "conversation_id": "={{$('When chat message received').first().json.sessionId}}",
+            "timestamp": "={{ $now }}",
+            "intent": "={{ $('Basic LLM Chain').first().json.output.intent }}",
+            "confidence": "={{ $json.output.confidence }}",
+            "user_email": "={{ $('Basic LLM Chain').first().json.output.email }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "user_email",
+              "displayName": "user_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2608,
+        -272
+      ],
+      "id": "cd70ffad-2569-46e3-935a-9ff2d8311033",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "abgWoDpY5T01FkfX",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8",
+          "mode": "list",
+          "cachedResultName": "BookLeaf AI Support sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1009131613,
+          "mode": "list",
+          "cachedResultName": "CHAT_LOGS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mh45fdwxZo2cB2AFlsIvSB04HDGJsQCdwOWyCWQlvT8/edit#gid=1009131613"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "role": "User",
+            "message": "={{ $('When chat message received').item.json.chatInput }}",
+            "conversation_id": "={{$('When chat message received').first().json.sessionId}}",
+            "timestamp": "={{ $now }}",
+            "intent": "={{ $('Basic LLM Chain').item.json.output.intent }}",
+            "confidence": "={{ $('Basic LLM Chain').item.json.output.confidence }}",
+            "user_email": "={{ $('Basic LLM Chain').item.json.output.email }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "user_email",
+              "displayName": "user_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        560,
+        -224
+      ],
+      "id": "a409d774-9b85-42d3-8adc-3df6f0506239",
+      "name": "Append row in sheet2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "abgWoDpY5T01FkfX",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n \"answer\":\"\",\n \"confidence\":100,\n \"should_escalate\":true\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2432,
+        -64
+      ],
+      "id": "fe656dbf-5d81-4ec7-af8d-898e4ed3ddcd",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "26342290-455d-4c10-a556-301a2805bf2c",
+              "leftValue": "={{ $('Basic LLM Chain1').item.json.output.confidence }}",
+              "rightValue": 80,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            },
+            {
+              "id": "15d90065-5e8c-4caa-a840-e0f3d9bc686b",
+              "leftValue": "={{ $('Basic LLM Chain1').item.json.output.should_escalate }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2816,
+        -272
+      ],
+      "id": "6be72acf-df70-4ea1-a1b7-cbe1af61480a",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.message }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        3136,
+        -176
+      ],
+      "id": "ade06c4d-8649-44f7-bef6-b1de56f2a909",
+      "name": "Chat3",
+      "webhookId": "3c399cf7-15e1-4a91-865b-cfc99c774dcc"
+    },
+    {
+      "parameters": {
+        "sendTo": "abhishek@24vertex.com",
+        "subject": "User unsolved querry",
+        "message": "=session id:  {{ $('Append row in sheet1').item.json.conversation_id }}\nuser last message: {{ $('When chat message received').item.json.chatInput }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3328,
+        -400
+      ],
+      "id": "ec547c7f-e541-4b55-9e3c-31f63dde802e",
+      "name": "Send a message",
+      "webhookId": "8448c20f-6529-4367-a457-a6a933ce9c86",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ZmT6HsQ3PI9i0q3K",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2016,
+        -272
+      ],
+      "id": "6d99f145-3044-4bab-bbe9-ab76bc9f525a",
+      "name": "Merge",
+      "retryOnFail": true,
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const chunks = items.map(item => item.json.content);\n\nconst combinedContext = chunks.join('\\n\\n');\n\nreturn [{\n  json: {\n    kb_context: combinedContext\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        -64
+      ],
+      "id": "c0e1133e-b534-4373-abc7-eaf6dddbb39d",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        2176,
+        -48
+      ],
+      "id": "a3e33159-bb15-4426-8d74-1e1d1d122d1c",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "eQUV3Np3C4bNV82S",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        160,
+        240
+      ],
+      "id": "79ebc82c-7990-457b-b75f-35b051c405ee",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "eQUV3Np3C4bNV82S",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1664,
+        496
+      ],
+      "id": "42912462-af67-4c1c-9a44-c1614c2a1514",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "eQUV3Np3C4bNV82S",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        -288
+      ],
+      "id": "c4817bd1-67c2-445b-b3b9-0cf1e871b687",
+      "name": "Aggregate"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append row in sheet2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "DB",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "KB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "KB": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain2": {
+      "main": [
+        [
+          {
+            "node": "ESCALATION CHECK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ESCALATION CHECK": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Chat1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Chat2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chat3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat2": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "18ddbc00-e1b7-4a6d-94b7-705e6432a6f5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3171bbcd2746b9865967b6c166f0a4979e4a25578043db2f53a6b5595c1e33d9"
+  },
+  "id": "G0xVsabWPxsGBI7X",
+  "tags": []
+}
